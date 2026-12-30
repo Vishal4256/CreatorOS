@@ -1,43 +1,48 @@
 import { BarChart3 } from 'lucide-react'
 import PerformanceChart from '../../components/PerformanceChart'
 import PlaceholderPage from '../../components/PlaceholderPage'
-import StatCard from '../../components/StatCard'
-import {
-  DEMO_NOTICE,
-  DEMO_STATS,
-  DEMO_WEEKLY_PERFORMANCE,
-} from '../../data/demoDashboardData'
+import WorkspaceStatsGrid from '../../components/WorkspaceStatsGrid'
+import { useDashboardOverview } from '../../hooks/useDashboardOverview'
 
 export default function AnalyticsPage() {
+  const { data, loading, error, reload } = useDashboardOverview()
+  const backendUnavailable = Boolean(error) || (!loading && !data)
+
   return (
     <PlaceholderPage
       title="Analytics"
-      description="Channel performance overview, weekly trend inspection, and future retention telemetry."
-      badgeLabel="Demo Preview Data"
-      badgeStatus="demo"
+      description="Channel performance telemetry and workspace project counts."
+      badgeLabel={
+        loading
+          ? 'Checking'
+          : backendUnavailable
+            ? 'Backend Unavailable'
+            : data?.analyticsAvailable
+              ? 'YouTube Connected'
+              : 'YouTube Not Connected'
+      }
+      badgeStatus={
+        backendUnavailable
+          ? 'unavailable'
+          : data?.analyticsAvailable
+            ? 'live'
+            : 'disconnected'
+      }
       icon={BarChart3}
-      noticeTitle="YouTube Analytics API is not connected"
-      noticeDescription={DEMO_NOTICE.summary}
+      noticeTitle="YouTube Analytics integration is not connected yet"
+      noticeDescription="Total Views, Average Engagement, and time-series charts remain unavailable until genuine YouTube OAuth and analytics ingestion are implemented. Only saved database project counts are reported."
       action={{ label: 'Back to Overview', to: '/' }}
     >
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {DEMO_STATS.map((stat) => (
-          <StatCard
-            key={stat.id}
-            label={stat.label}
-            value={stat.value}
-            caption={stat.caption}
-            delta={stat.delta}
-            accent={stat.accent}
-            icon={stat.icon}
-          />
-        ))}
-      </div>
+      <WorkspaceStatsGrid data={data} loading={loading} error={error} />
 
       <PerformanceChart
-        data={DEMO_WEEKLY_PERFORMANCE}
-        title="Weekly Channel Performance (Demo)"
-        subtitle="Interactive demonstration series — switch between sample Views and Engagement %."
+        data={data?.weeklyAnalytics ?? []}
+        available={Boolean(data?.analyticsAvailable)}
+        loading={loading}
+        error={error}
+        onRetry={reload}
+        title="YouTube Channel Analytics"
+        subtitle="Time-series metrics will render here once YouTube Analytics is connected."
       />
     </PlaceholderPage>
   )

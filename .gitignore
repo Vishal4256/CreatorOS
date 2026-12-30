@@ -37,6 +37,8 @@ replay_pid*
 # Local Dev Databases (H2 file mode if used later)
 *.mv.db
 *.trace.db
+backend/data/
+/data/
 
 # Node & Vite Frontend
 frontend/node_modules/

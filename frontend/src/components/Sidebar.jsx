@@ -116,7 +116,7 @@ function SidebarContent({ collapsed, onToggleCollapse, onNavigate, isMobile = fa
               </span>
             </div>
             <p className="mt-1 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
-              UI foundation with preview data. AI keys &amp; auth deferred.
+              Local workspace persistence. Auth &amp; AI integrations deferred.
             </p>
           </div>
         )}

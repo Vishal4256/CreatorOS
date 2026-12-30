@@ -1,5 +1,7 @@
+import { formatProjectStatus } from '../constants/pipelineStages'
+
 const STATUS_STYLES = {
-  Published: {
+  PUBLISHED: {
     pill: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
     dot: 'bg-emerald-500',
   },
@@ -7,25 +9,45 @@ const STATUS_STYLES = {
     pill: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
     dot: 'bg-emerald-500',
   },
-  Scripting: {
-    pill: 'border-indigo-500/25 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300',
-    dot: 'bg-indigo-500',
+  READY_TO_PUBLISH: {
+    pill: 'border-teal-500/25 bg-teal-500/10 text-teal-700 dark:text-teal-300',
+    dot: 'bg-teal-500',
   },
-  demo: {
-    pill: 'border-indigo-500/25 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300',
-    dot: 'bg-indigo-500',
-  },
-  Packaging: {
+  PACKAGING: {
     pill: 'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300',
     dot: 'bg-sky-500',
   },
-  Editing: {
+  EDITING: {
     pill: 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300',
     dot: 'bg-amber-500',
   },
-  Idea: {
+  VOICEOVER: {
+    pill: 'border-orange-500/25 bg-orange-500/10 text-orange-700 dark:text-orange-300',
+    dot: 'bg-orange-500',
+  },
+  VISUAL_PRODUCTION: {
+    pill: 'border-fuchsia-500/25 bg-fuchsia-500/10 text-fuchsia-700 dark:text-fuchsia-300',
+    dot: 'bg-fuchsia-500',
+  },
+  STORYBOARD: {
+    pill: 'border-violet-500/25 bg-violet-500/10 text-violet-700 dark:text-violet-300',
+    dot: 'bg-violet-500',
+  },
+  SCRIPTING: {
+    pill: 'border-indigo-500/25 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300',
+    dot: 'bg-indigo-500',
+  },
+  RESEARCH: {
+    pill: 'border-cyan-500/25 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300',
+    dot: 'bg-cyan-500',
+  },
+  IDEA: {
     pill: 'border-zinc-300 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300',
     dot: 'bg-zinc-400',
+  },
+  unavailable: {
+    pill: 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+    dot: 'bg-amber-500',
   },
   disconnected: {
     pill: 'border-zinc-300 bg-zinc-100 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-400',
@@ -33,11 +55,11 @@ const STATUS_STYLES = {
   },
 }
 
-const DEFAULT_STYLE = STATUS_STYLES.Idea
+const DEFAULT_STYLE = STATUS_STYLES.IDEA
 
 export default function StatusBadge({ status, label, className = '' }) {
   const style = STATUS_STYLES[status] ?? DEFAULT_STYLE
-  const text = label ?? status
+  const text = label ?? formatProjectStatus(status)
 
   return (
     <span

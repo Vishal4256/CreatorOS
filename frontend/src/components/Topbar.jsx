@@ -9,7 +9,10 @@ export default function Topbar({ mobileOpen, onOpenMobile }) {
   const { status, loading } = useApiHealth()
   const { isDark, toggleTheme } = useTheme()
 
-  const currentRoute = ROUTE_TITLES[pathname] ?? {
+  const matchedKey =
+    pathname.startsWith('/studio/') ? '/studio' : pathname
+
+  const currentRoute = ROUTE_TITLES[matchedKey] ?? {
     title: 'CreatorOS',
     subtitle: 'Workspace',
   }

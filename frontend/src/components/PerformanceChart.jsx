@@ -1,4 +1,6 @@
 import { useId, useMemo, useState } from 'react'
+import { BarChart3, AlertCircle } from 'lucide-react'
+import EmptyState from './EmptyState'
 import StatusBadge from './StatusBadge'
 
 const SVG_WIDTH = 700
@@ -20,8 +22,9 @@ function buildSmoothPath(points) {
 }
 
 function formatMetricValue(metric, value) {
+  if (value === null || value === undefined) return 'Unavailable'
   if (metric === 'engagement') {
-    return `${value.toFixed(1)}%`
+    return `${Number(value).toFixed(1)}%`
   }
   if (value >= 1000) {
     return `${(value / 1000).toFixed(1)}K`
@@ -31,34 +34,38 @@ function formatMetricValue(metric, value) {
 
 export default function PerformanceChart({
   data = [],
-  title = 'Weekly Performance',
-  subtitle = 'Sample 7-day trend — demonstration data only, not live YouTube analytics',
+  available = false,
+  loading = false,
+  error = null,
+  onRetry,
+  title = 'Channel Performance',
+  subtitle = 'Real analytics time-series from connected YouTube channels',
 }) {
   const gradientId = useId()
   const [metric, setMetric] = useState('views')
-  const [activeIndex, setActiveIndex] = useState(
-    data.length > 0 ? data.length - 1 : 0,
-  )
+  const [activeIndex, setActiveIndex] = useState(0)
+
+  const hasData = available && Array.isArray(data) && data.length > 0
 
   const chartModel = useMemo(() => {
-    if (!data.length) {
+    if (!hasData) {
       return {
         points: [],
         linePath: '',
         areaPath: '',
         yTicks: [],
-        summaryValue: '—',
+        summaryValue: 'Unavailable',
       }
     }
 
-    const values = data.map((item) => item[metric])
+    const values = data.map((item) => Number(item[metric] ?? 0))
     const maxRaw = Math.max(...values)
     const minRaw = Math.min(...values)
 
     const yMax =
       metric === 'engagement'
         ? Math.ceil((maxRaw + 0.6) * 2) / 2
-        : Math.ceil((maxRaw * 1.15) / 5000) * 5000
+        : Math.max(100, Math.ceil((maxRaw * 1.15) / 100) * 100)
     const yMin =
       metric === 'engagement'
         ? Math.max(0, Math.floor((minRaw - 0.8) * 2) / 2)
@@ -71,7 +78,8 @@ export default function PerformanceChart({
     const points = data.map((item, idx) => {
       const ratioX = (idx + 0.5) / data.length
       const x = ratioX * SVG_WIDTH
-      const normalizedY = (item[metric] - yMin) / range
+      const val = Number(item[metric] ?? 0)
+      const normalizedY = (val - yMin) / range
       const y = baselineY - normalizedY * innerHeight
       return {
         ...item,
@@ -79,7 +87,7 @@ export default function PerformanceChart({
         y,
         xPercent: ratioX * 100,
         yPercent: (y / SVG_HEIGHT) * 100,
-        value: item[metric],
+        value: val,
       }
     })
 
@@ -110,7 +118,7 @@ export default function PerformanceChart({
         : `${(values.reduce((acc, val) => acc + val, 0) / values.length).toFixed(1)}%`
 
     return { points, linePath, areaPath, yTicks, summaryValue }
-  }, [data, metric])
+  }, [data, hasData, metric])
 
   const safeIndex = Math.min(activeIndex, Math.max(chartModel.points.length - 1, 0))
   const activePoint = chartModel.points[safeIndex] ?? null
@@ -127,222 +135,273 @@ export default function PerformanceChart({
             <h2 className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
               {title}
             </h2>
-            <StatusBadge status="demo" label="Demo Preview Data" />
+            <StatusBadge
+              status={
+                loading
+                  ? 'disconnected'
+                  : error
+                    ? 'unavailable'
+                    : hasData
+                      ? 'live'
+                      : 'unavailable'
+              }
+              label={
+                loading
+                  ? 'Checking'
+                  : error
+                    ? 'Backend Unavailable'
+                    : hasData
+                      ? 'YouTube Connected'
+                      : 'Unavailable'
+              }
+            />
           </div>
           <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{subtitle}</p>
         </div>
 
-        <div
-          role="group"
-          aria-label="Chart metric selector"
-          className="inline-flex shrink-0 self-start rounded-lg border border-hairline surface-subtle p-0.5 sm:self-auto"
-        >
-          <button
-            type="button"
-            onClick={() => setMetric('views')}
-            aria-pressed={metric === 'views'}
-            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-              metric === 'views'
-                ? 'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-zinc-100'
-                : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
-            }`}
+        {hasData && (
+          <div
+            role="group"
+            aria-label="Chart metric selector"
+            className="inline-flex shrink-0 self-start rounded-lg border border-hairline surface-subtle p-0.5 sm:self-auto"
           >
-            Views
-          </button>
-          <button
-            type="button"
-            onClick={() => setMetric('engagement')}
-            aria-pressed={metric === 'engagement'}
-            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-              metric === 'engagement'
-                ? 'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-zinc-100'
-                : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
-            }`}
-          >
-            Engagement
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => setMetric('views')}
+              aria-pressed={metric === 'views'}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                metric === 'views'
+                  ? 'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-zinc-100'
+                  : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
+              }`}
+            >
+              Views
+            </button>
+            <button
+              type="button"
+              onClick={() => setMetric('engagement')}
+              aria-pressed={metric === 'engagement'}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                metric === 'engagement'
+                  ? 'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-zinc-100'
+                  : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
+              }`}
+            >
+              Engagement
+            </button>
+          </div>
+        )}
       </div>
 
-      <div className="p-5">
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
-          <div>
-            <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-              {metric === 'views' ? '7-Day Sample Views' : '7-Day Avg Engagement'}
-            </span>
-            <p className="mt-0.5 text-2xl font-semibold tracking-tight tabular-nums text-zinc-950 dark:text-zinc-50">
-              {chartModel.summaryValue}
-            </p>
+      <div className="flex flex-1 flex-col justify-center p-5">
+        {loading ? (
+          <div className="space-y-3 py-8">
+            <div className="h-5 w-40 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
+            <div className="h-44 w-full animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-900" />
           </div>
+        ) : error ? (
+          <EmptyState
+            icon={AlertCircle}
+            badgeLabel="Backend Unavailable"
+            badgeStatus="unavailable"
+            title="Unable to verify analytics availability"
+            description={error}
+            onAction={onRetry}
+            actionLabel={onRetry ? 'Retry Connection' : undefined}
+          />
+        ) : !hasData ? (
+          <EmptyState
+            icon={BarChart3}
+            badgeLabel="YouTube Channel Not Connected"
+            badgeStatus="disconnected"
+            title="Analytics not available"
+            description="Connect a YouTube channel in a future milestone to ingest genuine views, retention, and engagement trends. No sample metrics are displayed."
+            action={{ label: 'View Channels Status', to: '/channels' }}
+          />
+        ) : (
+          <>
+            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
+              <div>
+                <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                  {metric === 'views' ? 'Total Views' : 'Average Engagement'}
+                </span>
+                <p className="mt-0.5 text-2xl font-semibold tracking-tight tabular-nums text-zinc-950 dark:text-zinc-50">
+                  {chartModel.summaryValue}
+                </p>
+              </div>
 
-          {activePoint && (
-            <div className="inline-flex items-center gap-2 rounded-lg border border-hairline surface-subtle px-3 py-1.5 text-xs">
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: strokeColor }}
-                aria-hidden="true"
-              />
-              <span className="font-medium text-zinc-700 dark:text-zinc-200">
-                {activePoint.fullDay}:
-              </span>
-              <span className="font-semibold tabular-nums text-zinc-950 dark:text-white">
-                {formatMetricValue(metric, activePoint.value)}
-              </span>
-              <span className="text-zinc-400 dark:text-zinc-500">
-                ({metric === 'views' ? 'demo views' : 'demo rate'})
-              </span>
+              {activePoint && (
+                <div className="inline-flex items-center gap-2 rounded-lg border border-hairline surface-subtle px-3 py-1.5 text-xs">
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: strokeColor }}
+                    aria-hidden="true"
+                  />
+                  <span className="font-medium text-zinc-700 dark:text-zinc-200">
+                    {activePoint.fullDay ?? activePoint.day}:
+                  </span>
+                  <span className="font-semibold tabular-nums text-zinc-950 dark:text-white">
+                    {formatMetricValue(metric, activePoint.value)}
+                  </span>
+                </div>
+              )}
             </div>
-          )}
-        </div>
 
-        <div className="flex gap-3">
-          <div className="relative h-48 w-10 shrink-0 sm:h-56">
-            {chartModel.yTicks.map((tick) => (
-              <span
-                key={tick.label}
-                style={{ top: `${tick.yPercent}%` }}
-                className="absolute right-0 -translate-y-1/2 text-[11px] tabular-nums text-zinc-400 dark:text-zinc-500"
-              >
-                {tick.label}
-              </span>
-            ))}
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <div className="relative h-48 w-full sm:h-56">
-              <svg
-                viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
-                preserveAspectRatio="none"
-                className="block h-full w-full"
-                role="img"
-                aria-label={`Weekly demonstration ${metric} line chart`}
-              >
-                <defs>
-                  <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={strokeColor} stopOpacity="0.26" />
-                    <stop offset="100%" stopColor={strokeColor} stopOpacity="0.0" />
-                  </linearGradient>
-                </defs>
-
+            <div className="flex gap-3">
+              <div className="relative h-48 w-10 shrink-0 sm:h-56">
                 {chartModel.yTicks.map((tick) => (
-                  <line
+                  <span
                     key={tick.label}
-                    x1={0}
-                    x2={SVG_WIDTH}
-                    y1={tick.y}
-                    y2={tick.y}
-                    stroke="currentColor"
-                    strokeDasharray="4 4"
-                    vectorEffect="non-scaling-stroke"
-                    className="text-zinc-200 dark:text-zinc-800"
-                  />
-                ))}
-
-                {activePoint && (
-                  <line
-                    x1={activePoint.x}
-                    x2={activePoint.x}
-                    y1={PAD_Y}
-                    y2={SVG_HEIGHT - PAD_Y}
-                    stroke={strokeColor}
-                    strokeOpacity="0.4"
-                    strokeWidth="1.5"
-                    strokeDasharray="3 3"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                )}
-
-                {chartModel.areaPath && (
-                  <path d={chartModel.areaPath} fill={`url(#${gradientId})`} />
-                )}
-
-                {chartModel.linePath && (
-                  <path
-                    d={chartModel.linePath}
-                    fill="none"
-                    stroke={strokeColor}
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                )}
-              </svg>
-
-              <div className="pointer-events-none absolute inset-0">
-                {chartModel.points.map((point, index) => {
-                  const isSelected = index === safeIndex
-                  return (
-                    <span
-                      key={point.day}
-                      style={{
-                        left: `${point.xPercent}%`,
-                        top: `${point.yPercent}%`,
-                      }}
-                      className="absolute -translate-x-1/2 -translate-y-1/2"
-                    >
-                      {isSelected && (
-                        <span
-                          className="absolute inset-0 -m-1.5 rounded-full opacity-20"
-                          style={{ backgroundColor: strokeColor }}
-                        />
-                      )}
-                      <span
-                        className={`relative block rounded-full border-2 transition-transform duration-150 ${
-                          isSelected ? 'h-3 w-3 scale-110' : 'h-2 w-2'
-                        }`}
-                        style={{
-                          backgroundColor: strokeColor,
-                          borderColor: 'var(--surface-card)',
-                        }}
-                      />
-                    </span>
-                  )
-                })}
-              </div>
-
-              <div
-                className="absolute inset-0 grid"
-                style={{
-                  gridTemplateColumns: `repeat(${Math.max(chartModel.points.length, 1)}, minmax(0, 1fr))`,
-                }}
-              >
-                {chartModel.points.map((point, index) => (
-                  <button
-                    key={point.day}
-                    type="button"
-                    aria-label={`${point.fullDay}: ${formatMetricValue(metric, point.value)}`}
-                    onMouseEnter={() => setActiveIndex(index)}
-                    onFocus={() => setActiveIndex(index)}
-                    onClick={() => setActiveIndex(index)}
-                    className="h-full w-full cursor-pointer bg-transparent focus-visible:ring-1 focus-visible:ring-indigo-500/60 focus-visible:outline-none"
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div className="mt-2 grid grid-cols-7">
-              {chartModel.points.map((point, index) => {
-                const isSelected = index === safeIndex
-                return (
-                  <button
-                    key={point.day}
-                    type="button"
-                    onClick={() => setActiveIndex(index)}
-                    onFocus={() => setActiveIndex(index)}
-                    className={`rounded-md py-1 text-center text-xs font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:outline-none ${
-                      isSelected
-                        ? 'bg-zinc-100 text-zinc-950 dark:bg-white/[0.08] dark:text-zinc-100'
-                        : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
-                    }`}
+                    style={{ top: `${tick.yPercent}%` }}
+                    className="absolute right-0 -translate-y-1/2 text-[11px] tabular-nums text-zinc-400 dark:text-zinc-500"
                   >
-                    {point.day}
-                  </button>
-                )
-              })}
+                    {tick.label}
+                  </span>
+                ))}
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="relative h-48 w-full sm:h-56">
+                  <svg
+                    viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
+                    preserveAspectRatio="none"
+                    className="block h-full w-full"
+                    role="img"
+                    aria-label={`Channel analytics ${metric} line chart`}
+                  >
+                    <defs>
+                      <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={strokeColor} stopOpacity="0.26" />
+                        <stop offset="100%" stopColor={strokeColor} stopOpacity="0.0" />
+                      </linearGradient>
+                    </defs>
+
+                    {chartModel.yTicks.map((tick) => (
+                      <line
+                        key={tick.label}
+                        x1={0}
+                        x2={SVG_WIDTH}
+                        y1={tick.y}
+                        y2={tick.y}
+                        stroke="currentColor"
+                        strokeDasharray="4 4"
+                        vectorEffect="non-scaling-stroke"
+                        className="text-zinc-200 dark:text-zinc-800"
+                      />
+                    ))}
+
+                    {activePoint && (
+                      <line
+                        x1={activePoint.x}
+                        x2={activePoint.x}
+                        y1={PAD_Y}
+                        y2={SVG_HEIGHT - PAD_Y}
+                        stroke={strokeColor}
+                        strokeOpacity="0.4"
+                        strokeWidth="1.5"
+                        strokeDasharray="3 3"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    )}
+
+                    {chartModel.areaPath && (
+                      <path d={chartModel.areaPath} fill={`url(#${gradientId})`} />
+                    )}
+
+                    {chartModel.linePath && (
+                      <path
+                        d={chartModel.linePath}
+                        fill="none"
+                        stroke={strokeColor}
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    )}
+                  </svg>
+
+                  <div className="pointer-events-none absolute inset-0">
+                    {chartModel.points.map((point, index) => {
+                      const isSelected = index === safeIndex
+                      return (
+                        <span
+                          key={point.day}
+                          style={{
+                            left: `${point.xPercent}%`,
+                            top: `${point.yPercent}%`,
+                          }}
+                          className="absolute -translate-x-1/2 -translate-y-1/2"
+                        >
+                          {isSelected && (
+                            <span
+                              className="absolute inset-0 -m-1.5 rounded-full opacity-20"
+                              style={{ backgroundColor: strokeColor }}
+                            />
+                          )}
+                          <span
+                            className={`relative block rounded-full border-2 transition-transform duration-150 ${
+                              isSelected ? 'h-3 w-3 scale-110' : 'h-2 w-2'
+                            }`}
+                            style={{
+                              backgroundColor: strokeColor,
+                              borderColor: 'var(--surface-card)',
+                            }}
+                          />
+                        </span>
+                      )
+                    })}
+                  </div>
+
+                  <div
+                    className="absolute inset-0 grid"
+                    style={{
+                      gridTemplateColumns: `repeat(${Math.max(chartModel.points.length, 1)}, minmax(0, 1fr))`,
+                    }}
+                  >
+                    {chartModel.points.map((point, index) => (
+                      <button
+                        key={point.day}
+                        type="button"
+                        aria-label={`${point.fullDay ?? point.day}: ${formatMetricValue(metric, point.value)}`}
+                        onMouseEnter={() => setActiveIndex(index)}
+                        onFocus={() => setActiveIndex(index)}
+                        onClick={() => setActiveIndex(index)}
+                        className="h-full w-full cursor-pointer bg-transparent focus-visible:ring-1 focus-visible:ring-indigo-500/60 focus-visible:outline-none"
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div
+                  className="mt-2 grid"
+                  style={{
+                    gridTemplateColumns: `repeat(${Math.max(chartModel.points.length, 1)}, minmax(0, 1fr))`,
+                  }}
+                >
+                  {chartModel.points.map((point, index) => {
+                    const isSelected = index === safeIndex
+                    return (
+                      <button
+                        key={point.day}
+                        type="button"
+                        onClick={() => setActiveIndex(index)}
+                        onFocus={() => setActiveIndex(index)}
+                        className={`rounded-md py-1 text-center text-xs font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:outline-none ${
+                          isSelected
+                            ? 'bg-zinc-100 text-zinc-950 dark:bg-white/[0.08] dark:text-zinc-100'
+                            : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
+                        }`}
+                      >
+                        {point.day}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
+          </>
+        )}
       </div>
     </section>
   )
