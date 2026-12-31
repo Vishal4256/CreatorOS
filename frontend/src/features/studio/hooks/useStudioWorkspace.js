@@ -51,7 +51,12 @@ function hasAnyDraftContent(draft) {
   return Object.values(draft).some((value) => value.length > 0)
 }
 
-export function useStudioWorkspace(projectId) {
+export function useStudioWorkspace(projectId, initialScriptId = null) {
+  const initialScriptIdRef = useRef(initialScriptId)
+  useEffect(() => {
+    initialScriptIdRef.current = initialScriptId
+  }, [initialScriptId])
+
   const [workspace, setWorkspace] = useState({
     loadedProjectId: null,
     project: null,
@@ -62,6 +67,7 @@ export function useStudioWorkspace(projectId) {
 
   const [activeScriptId, setActiveScriptId] = useState(null)
   const [isCreatingNew, setIsCreatingNew] = useState(false)
+  const [editorSessionId, setEditorSessionId] = useState(0)
   const [draft, setDraft] = useState(createEmptyScriptDraft)
   const [savedSnapshot, setSavedSnapshot] = useState(null)
 
@@ -97,6 +103,7 @@ export function useStudioWorkspace(projectId) {
 
     setActiveScriptId(script.id)
     setIsCreatingNew(false)
+    setEditorSessionId((n) => n + 1)
     setDraft(nextDraft)
     setSavedSnapshot(script)
     setSaveStatus('saved')
@@ -114,6 +121,7 @@ export function useStudioWorkspace(projectId) {
 
     setActiveScriptId(null)
     setIsCreatingNew(startNewDraft)
+    setEditorSessionId((n) => n + 1)
     setDraft(nextDraft)
     setSavedSnapshot(null)
     setSaveStatus('idle')
@@ -140,8 +148,12 @@ export function useStudioWorkspace(projectId) {
           scripts,
         })
         setStageError(null)
-        if (scripts.length > 0) {
-          applySelectedScript(scripts[0])
+        const requestedId = initialScriptIdRef.current
+        const preferred = requestedId
+          ? scripts.find((item) => Number(item.id) === Number(requestedId))
+          : null
+        if (preferred || scripts.length > 0) {
+          applySelectedScript(preferred ?? scripts[0])
         } else {
           applyEmptyEditorState(false)
         }
@@ -403,6 +415,7 @@ export function useStudioWorkspace(projectId) {
       workspace.loadedProjectId === projectId ? workspace.projectErrorStatus : null,
     scripts: workspace.loadedProjectId === projectId ? workspace.scripts : [],
     activeScriptId,
+    editorSessionId,
     isCreatingNew,
     isEditingScript,
     draft,

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Calendar, Clock, FolderKanban } from 'lucide-react'
+import { ArrowLeft, Bot, Calendar, Clock, FolderKanban } from 'lucide-react'
 import StatusBadge from '../../../components/StatusBadge'
 import { formatServerTimestamp } from '../../../constants/pipelineStages'
 
@@ -55,28 +55,38 @@ export default function StudioProjectHeader({
           )}
         </div>
 
-        {allProjects.length > 1 && (
-          <div className="shrink-0">
-            <label
-              htmlFor="studio-project-switcher"
-              className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
-            >
-              Switch Project
-            </label>
-            <select
-              id="studio-project-switcher"
-              value={String(project.id)}
-              onChange={(event) => onSelectProject(event.target.value)}
-              className="w-full min-w-[220px] rounded-lg border border-hairline surface-subtle px-3 py-2 text-xs font-medium text-zinc-800 focus:border-indigo-500 focus:outline-none dark:bg-zinc-900 dark:text-zinc-100"
-            >
-              {allProjects.map((item) => (
-                <option key={item.id} value={String(item.id)}>
-                  {item.title}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <Link
+            to={`/agents?projectId=${project.id}`}
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-2 text-xs font-medium text-indigo-700 transition-colors hover:bg-indigo-500/15 focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:outline-none dark:text-indigo-300"
+          >
+            <Bot className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Launch AI Agents</span>
+          </Link>
+
+          {allProjects.length > 1 && (
+            <div className="shrink-0">
+              <label
+                htmlFor="studio-project-switcher"
+                className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+              >
+                Switch Project
+              </label>
+              <select
+                id="studio-project-switcher"
+                value={String(project.id)}
+                onChange={(event) => onSelectProject(event.target.value)}
+                className="w-full min-w-[220px] rounded-lg border border-hairline surface-subtle px-3 py-2 text-xs font-medium text-zinc-800 focus:border-indigo-500 focus:outline-none dark:bg-zinc-900 dark:text-zinc-100"
+              >
+                {allProjects.map((item) => (
+                  <option key={item.id} value={String(item.id)}>
+                    {item.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
       </div>
     </section>
   )

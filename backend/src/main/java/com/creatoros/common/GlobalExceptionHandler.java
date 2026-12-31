@@ -1,5 +1,6 @@
 package com.creatoros.common;
 
+import com.creatoros.ai.AiServiceException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -77,6 +78,16 @@ public class GlobalExceptionHandler {
                 "Malformed request body or unsupported field value."
         );
         problem.setTitle("Invalid Request Payload");
+        return problem;
+    }
+
+    @ExceptionHandler(AiServiceException.class)
+    public ProblemDetail handleAiServiceException(AiServiceException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                ex.getStatus(),
+                ex.getMessage()
+        );
+        problem.setTitle(ex.getTitle());
         return problem;
     }
 

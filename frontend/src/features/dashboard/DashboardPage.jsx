@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import {
   AlertCircle,
   ArrowRight,
+  ArrowUpRight,
   Bot,
   Clapperboard,
   FileText,
@@ -14,6 +15,7 @@ import ProjectsTable from '../../components/ProjectsTable'
 import QuickActionCard from '../../components/QuickActionCard'
 import StatusBadge from '../../components/StatusBadge'
 import WorkspaceStatsGrid from '../../components/WorkspaceStatsGrid'
+import { formatServerTimestamp } from '../../constants/pipelineStages'
 import { useApiHealth } from '../../hooks/useApiHealth'
 import { useDashboardOverview } from '../../hooks/useDashboardOverview'
 
@@ -158,15 +160,15 @@ export default function DashboardPage() {
                 error
                   ? 'unavailable'
                   : data?.agentExecutionAvailable
-                    ? 'live'
-                    : 'disconnected'
+                    ? 'READY'
+                    : 'UNCONFIGURED'
               }
               label={
                 error
                   ? 'Unavailable'
                   : data?.agentExecutionAvailable
-                    ? 'Connected'
-                    : 'Not Connected'
+                    ? 'Phase 4A Ready'
+                    : 'API Key Missing'
               }
             />
           </div>
@@ -184,12 +186,45 @@ export default function DashboardPage() {
                 onAction={reload}
                 actionLabel="Retry"
               />
+            ) : (data?.recentAgentRuns ?? []).length > 0 ? (
+              <div className="w-full space-y-2.5">
+                {data.recentAgentRuns.map((run) => (
+                  <Link
+                    key={run.id}
+                    to={`/agents?projectId=${run.projectId}&runId=${run.id}`}
+                    className="surface-subtle group block rounded-xl border border-hairline p-3 transition-colors hover:border-indigo-500/40"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                        {run.projectTitle}
+                      </span>
+                      <StatusBadge status={run.status} />
+                    </div>
+                    <p className="mt-1 line-clamp-1 text-[11px] text-zinc-600 dark:text-zinc-400">
+                      {run.workflowMode.replaceAll('_', ' ')} — {run.goalPreview}
+                    </p>
+                    <div className="mt-1.5 flex items-center justify-between text-[11px] text-zinc-400 dark:text-zinc-500">
+                      <span className="tabular-nums">
+                        {formatServerTimestamp(run.updatedAt)}
+                      </span>
+                      <ArrowUpRight
+                        className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-indigo-500"
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </Link>
+                ))}
+              </div>
             ) : (
               <EmptyState
                 icon={Bot}
-                title="No AI agent executions"
-                description="AI agent orchestration is not connected yet. Real execution logs will appear here once server-side agents run."
-                action={{ label: 'View AI Agents roadmap', to: '/agents' }}
+                title="No AI agent executions yet"
+                description={
+                  data?.agentExecutionAvailable
+                    ? 'Phase 4A agents are ready. Launch an orchestrated Research -> Idea -> Script workflow to see real run history here.'
+                    : 'Set GEMINI_API_KEY on the Spring Boot backend, then launch Phase 4A agents from the AI Agents workspace.'
+                }
+                action={{ label: 'Open AI Agents', to: '/agents' }}
               />
             )}
           </div>

@@ -6,10 +6,13 @@ import {
   Loader2,
   RefreshCw,
   Save,
+  Sparkles,
   Trash2,
 } from 'lucide-react'
 import EmptyState from '../../../components/EmptyState'
 import { formatServerTimestamp } from '../../../constants/pipelineStages'
+import ScriptAiPreviewCard from './ScriptAiPreviewCard'
+import ScriptSectionAiBar from './ScriptSectionAiBar'
 
 const SCRIPT_SECTIONS = [
   {
@@ -93,6 +96,39 @@ function SaveStatusPill({ saveStatus, isDirty, hasTitle }) {
   return null
 }
 
+function AiAvailabilityPill({ aiStatus }) {
+  if (!aiStatus || aiStatus.loading) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-hairline surface-subtle px-2.5 py-0.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+        <Sparkles className="h-3 w-3" aria-hidden="true" />
+        <span>Checking AI...</span>
+      </span>
+    )
+  }
+
+  if (aiStatus.available) {
+    return (
+      <span
+        title={`Server-side ${aiStatus.provider} (${aiStatus.model}) connected`}
+        className="inline-flex items-center gap-1 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-medium text-indigo-700 dark:text-indigo-300"
+      >
+        <Sparkles className="h-3 w-3" aria-hidden="true" />
+        <span>{aiStatus.model ?? 'Gemini AI'}</span>
+      </span>
+    )
+  }
+
+  return (
+    <span
+      title="Set GEMINI_API_KEY in the Spring Boot backend environment to enable AI writing"
+      className="inline-flex items-center gap-1 rounded-full border border-zinc-300 bg-zinc-100 px-2.5 py-0.5 text-[11px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-400"
+    >
+      <Sparkles className="h-3 w-3" aria-hidden="true" />
+      <span>AI Not Configured</span>
+    </span>
+  )
+}
+
 export default function ScriptEditorPanel({
   isEditingScript,
   isCreatingNew,
@@ -103,6 +139,13 @@ export default function ScriptEditorPanel({
   saveError,
   deleting,
   deleteError,
+  aiStatus,
+  aiLoadingBySection = {},
+  aiPreviewsBySection = {},
+  aiErrorsBySection = {},
+  onRunAiAction,
+  onAcceptAiPreview,
+  onCancelAiPreview,
   onFieldChange,
   onManualSave,
   onCreateFirstScript,
@@ -145,7 +188,7 @@ export default function ScriptEditorPanel({
     >
       <div className="flex flex-col gap-3 border-b border-hairline px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
               {isCreatingNew ? 'New Script Draft' : 'Script Editor'}
             </h3>
@@ -154,6 +197,7 @@ export default function ScriptEditorPanel({
               isDirty={isDirty}
               hasTitle={Boolean(draft.title.trim())}
             />
+            <AiAvailabilityPill aiStatus={aiStatus} />
           </div>
           <p className="mt-1 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
             {savedSnapshot
@@ -187,7 +231,7 @@ export default function ScriptEditorPanel({
         </div>
       </div>
 
-      <div className="space-y-5 p-5">
+      <div className="space-y-6 p-5">
         {saveStatus === 'conflict' && (
           <div
             role="alert"
@@ -230,12 +274,24 @@ export default function ScriptEditorPanel({
         )}
 
         <div>
-          <label
-            htmlFor="script-title"
-            className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300"
-          >
-            Script Title <span className="text-red-500">*</span>
-          </label>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="script-title"
+              className="text-xs font-medium text-zinc-700 dark:text-zinc-300"
+            >
+              Script Title <span className="text-red-500">*</span>
+            </label>
+
+            <ScriptSectionAiBar
+              fieldKey="title"
+              sectionLabel="Script Title"
+              currentValue={draft.title}
+              loadingAction={aiLoadingBySection.title}
+              aiAvailable={Boolean(aiStatus?.available)}
+              onTriggerAction={onRunAiAction}
+            />
+          </div>
+
           <input
             id="script-title"
             type="text"
@@ -245,21 +301,50 @@ export default function ScriptEditorPanel({
             placeholder="e.g. Main Episode Draft v1"
             className="w-full rounded-lg border border-hairline surface-subtle px-3.5 py-2.5 text-sm font-medium text-zinc-950 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500"
           />
+
+          {aiErrorsBySection.title && (
+            <div
+              role="alert"
+              className="mt-2 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/[0.06] px-3 py-2 text-xs text-red-700 dark:text-red-300"
+            >
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{aiErrorsBySection.title}</span>
+            </div>
+          )}
+
+          <ScriptAiPreviewCard
+            sectionLabel="Script Title"
+            preview={aiPreviewsBySection.title}
+            onAccept={() => onAcceptAiPreview('title')}
+            onCancel={() => onCancelAiPreview('title')}
+          />
         </div>
 
         {SCRIPT_SECTIONS.map((section) => (
-          <div key={section.key}>
-            <div className="mb-1.5 flex items-center justify-between">
-              <label
-                htmlFor={`script-${section.key}`}
-                className="text-xs font-medium text-zinc-700 dark:text-zinc-300"
-              >
-                {section.label}
-              </label>
-              <span className="text-[11px] tabular-nums text-zinc-400 dark:text-zinc-500">
-                {draft[section.key].length} chars
-              </span>
+          <div key={section.key} className="border-t border-hairline pt-5">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <label
+                  htmlFor={`script-${section.key}`}
+                  className="text-xs font-medium text-zinc-700 dark:text-zinc-300"
+                >
+                  {section.label}
+                </label>
+                <span className="text-[11px] tabular-nums text-zinc-400 dark:text-zinc-500">
+                  {draft[section.key].length} chars
+                </span>
+              </div>
+
+              <ScriptSectionAiBar
+                fieldKey={section.key}
+                sectionLabel={section.label}
+                currentValue={draft[section.key]}
+                loadingAction={aiLoadingBySection[section.key]}
+                aiAvailable={Boolean(aiStatus?.available)}
+                onTriggerAction={onRunAiAction}
+              />
             </div>
+
             <textarea
               id={`script-${section.key}`}
               rows={section.rows}
@@ -267,6 +352,23 @@ export default function ScriptEditorPanel({
               onChange={(event) => onFieldChange(section.key, event.target.value)}
               placeholder={section.placeholder}
               className="w-full rounded-lg border border-hairline surface-subtle px-3.5 py-2.5 text-sm leading-relaxed text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500"
+            />
+
+            {aiErrorsBySection[section.key] && (
+              <div
+                role="alert"
+                className="mt-2 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/[0.06] px-3 py-2 text-xs text-red-700 dark:text-red-300"
+              >
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{aiErrorsBySection[section.key]}</span>
+              </div>
+            )}
+
+            <ScriptAiPreviewCard
+              sectionLabel={section.label}
+              preview={aiPreviewsBySection[section.key]}
+              onAccept={() => onAcceptAiPreview(section.key)}
+              onCancel={() => onCancelAiPreview(section.key)}
             />
           </div>
         ))}

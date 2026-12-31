@@ -1,5 +1,6 @@
 package com.creatoros.dashboard;
 
+import com.creatoros.agent.AgentRunDtos.AgentRunSummaryResponse;
 import com.creatoros.project.ProjectDtos.ProjectResponse;
 import java.util.List;
 
@@ -18,6 +19,6 @@ public record DashboardOverviewResponse(
         Double averageEngagement,
         List<Object> weeklyAnalytics,
         boolean agentExecutionAvailable,
-        List<Object> recentAgentRuns
+        List<AgentRunSummaryResponse> recentAgentRuns
 ) {
 }

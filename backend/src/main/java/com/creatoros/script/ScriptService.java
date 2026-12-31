@@ -9,6 +9,7 @@ import com.creatoros.script.ScriptDtos.ScriptResponse;
 import com.creatoros.script.ScriptDtos.UpdateScriptRequest;
 import java.util.List;
 import java.util.Objects;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,13 +19,16 @@ public class ScriptService {
 
     private final ScriptRepository scriptRepository;
     private final ProjectRepository projectRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public ScriptService(
             ScriptRepository scriptRepository,
-            ProjectRepository projectRepository
+            ProjectRepository projectRepository,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.scriptRepository = scriptRepository;
         this.projectRepository = projectRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -113,6 +117,7 @@ public class ScriptService {
 
     public void deleteScript(Long projectId, Long scriptId) {
         Script script = findOwnedScript(projectId, scriptId);
+        eventPublisher.publishEvent(new ScriptDeletingEvent(projectId, scriptId));
         scriptRepository.delete(script);
         scriptRepository.flush();
     }
